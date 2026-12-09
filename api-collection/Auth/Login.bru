@@ -1,0 +1,97 @@
+// Metadata block - defines request properties
+meta {
+  name: Login          // Display name in Bruno sidebar
+  type: http          // Request type (http/graphql)
+  seq: 1              // Execution sequence number (runs first)
+}
+
+// HTTP POST method configuration
+post {
+  url: {{baseUrl}}/auth/login  // Login endpoint using environment variable
+  body: json                   // Request body format is JSON
+  auth: none                   // No authentication needed for login
+}
+
+// HTTP headers sent with the request
+headers {
+  Content-Type: application/json  // Specify JSON content type
+  X-Client-Version: 1.0.0         // Client version for API compatibility tracking
+}
+
+// Request body - JSON payload sent to server
+body:json {
+  {
+    "email": "{{userEmail}}",        // User email from environment variable
+    "password": "{{userPassword}}"   // User password from environment variable
+  }
+}
+
+// Pre-request script - runs BEFORE sending the request
+script:pre-request {
+  // Get current timestamp in ISO format
+  const timestamp = new Date().toISOString();
+  // Save timestamp to variable for tracking
+  bru.setVar("requestTimestamp", timestamp);
+  // Log login attempt with email and timestamp
+  console.log(`[${timestamp}] Attempting login for: ${bru.getEnvVar("userEmail")}`);
+}
+
+// Post-response script - runs AFTER receiving the response
+script:post-response {
+  // Check if login was successful and token exists
+  if (res.status === 200 && res.body.token) {
+    // Save JWT token for use in subsequent requests
+    bru.setVar("authToken", res.body.token);
+    // Save user ID for user-specific operations
+    bru.setVar("userId", res.body.user.id);
+    // Save user role for permission checks
+    bru.setVar("userRole", res.body.user.role);
+    // Log success message
+    console.log("✓ Login successful - Token saved");
+    console.log(`User ID: ${res.body.user.id}, Role: ${res.body.user.role}`);
+  } else {
+    // Log error message if login failed
+    console.error("✗ Login failed:", res.body.message);
+  }
+}
+
+// Tests block - validates response data
+tests {
+  // Test 1: Verify HTTP status code is 200 (OK)
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  // Test 2: Verify JWT token is present and valid length
+  test("Response contains token", function() {
+    expect(res.body.token).to.be.a('string');           // Token must be a string
+    expect(res.body.token.length).to.be.greaterThan(20); // Token must be substantial length
+  });
+  
+  // Test 3: Verify user object has required fields
+  test("User object is valid", function() {
+    expect(res.body.user).to.have.property('id');     // User must have ID
+    expect(res.body.user).to.have.property('email');  // User must have email
+    expect(res.body.user).to.have.property('role');   // User must have role
+  });
+  
+  // Test 4: Verify response time is acceptable (performance check)
+  test("Response time is acceptable", function() {
+    expect(res.responseTime).to.be.lessThan(2000);  // Must respond within 2 seconds
+  });
+}
+
+docs {
+  # Login Endpoint
+  
+  Authenticates user and returns JWT token.
+  Token is automatically saved to `authToken` variable for subsequent requests.
+  
+  **Required Fields:**
+  - email: User email address
+  - password: User password
+  
+  **Response:**
+  - token: JWT authentication token
+  - user: User profile object
+}

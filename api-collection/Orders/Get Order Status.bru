@@ -1,0 +1,100 @@
+// Metadata block - defines request properties
+meta {
+  name: Get Order Status  // Display name in Bruno sidebar
+  type: http             // Request type (http/graphql)
+  seq: 7                 // Execution sequence number (runs after Create Order)
+}
+
+// HTTP GET method configuration
+get {
+  url: {{baseUrl}}/orders/{{orderId}}  // Order detail endpoint with dynamic order ID
+  body: none                            // No request body for GET requests
+  auth: bearer                          // Use bearer token authentication
+}
+
+// Bearer token authentication configuration
+auth:bearer {
+  token: {{authToken}}  // JWT token from Login request
+}
+
+// HTTP headers sent with the request
+headers {
+  Accept: application/json  // Expect JSON response
+}
+
+// Pre-request script - runs BEFORE sending the request
+script:pre-request {
+  // Get order ID from previous request (Create Order)
+  const orderId = bru.getVar("orderId");
+  // Validate that order ID exists before making request
+  if (!orderId) {
+    throw new Error("Order ID not found. Create an order first.");
+  }
+  // Log which order we're checking
+  console.log(`Checking status for order: ${orderId}`);
+}
+
+// Post-response script - runs AFTER receiving the response
+script:post-response {
+  // Check if request was successful (HTTP 200)
+  if (res.status === 200) {
+    // Store order object
+    const order = res.body;
+    
+    // Save current order status
+    bru.setVar("orderStatus", order.status);
+    // Save tracking number if available
+    bru.setVar("trackingNumber", order.trackingNumber);
+    
+    // Log order status summary
+    console.log("✓ Order status retrieved");
+    console.log(`  Order: ${order.orderNumber}`);
+    console.log(`  Status: ${order.status}`);
+    console.log(`  Payment: ${order.payment.status}`);
+    
+    // Log tracking number if order has been shipped
+    if (order.trackingNumber) {
+      console.log(`  Tracking: ${order.trackingNumber}`);
+    }
+    
+    // Log status history if available
+    if (order.statusHistory && order.statusHistory.length > 0) {
+      console.log("  Status History:");
+      // Loop through each status change
+      order.statusHistory.forEach(history => {
+        console.log(`    - ${history.status}: ${history.timestamp}`);
+      });
+    }
+  }
+}
+
+// Tests block - validates response data
+tests {
+  // Test 1: Verify HTTP status code is 200 (OK)
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  // Test 2: Verify order has all required fields
+  test("Order details are complete", function() {
+    expect(res.body).to.have.property('id');           // Order ID
+    expect(res.body).to.have.property('orderNumber');  // Order number
+    expect(res.body).to.have.property('status');       // Current status
+    expect(res.body).to.have.property('items');        // Order items
+    expect(res.body).to.have.property('total');        // Order total
+  });
+  
+  // Test 3: Verify order status is valid
+  test("Order status is valid", function() {
+    // Define all valid order statuses
+    const validStatuses = ['pending', 'processing', 'confirmed', 'shipped', 'delivered', 'cancelled'];
+    // Verify current status is one of the valid values
+    expect(validStatuses).to.include(res.body.status);
+  });
+  
+  // Test 4: Verify status history exists and has entries
+  test("Status history exists", function() {
+    expect(res.body.statusHistory).to.be.an('array');              // Must be an array
+    expect(res.body.statusHistory.length).to.be.greaterThan(0);    // Must have at least one entry
+  });
+}

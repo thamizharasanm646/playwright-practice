@@ -1,0 +1,111 @@
+// Metadata block - defines request properties
+meta {
+  name: Add to Cart    // Display name in Bruno sidebar
+  type: http          // Request type (http/graphql)
+  seq: 4              // Execution sequence number (runs after Get Product Details)
+}
+
+// HTTP POST method configuration
+post {
+  url: {{baseUrl}}/cart/items  // Cart items endpoint
+  body: json                   // Request body format is JSON
+  auth: bearer                 // Use bearer token authentication
+}
+
+// Bearer token authentication configuration
+auth:bearer {
+  token: {{authToken}}  // JWT token from Login request
+}
+
+// HTTP headers sent with the request
+headers {
+  Content-Type: application/json  // Specify JSON content type
+  X-Request-ID: {{$guid}}         // Unique request ID for tracing (auto-generated)
+  X-Idempotency-Key: {{$guid}}    // Prevents duplicate cart additions if request is retried
+}
+
+// Request body - JSON payload sent to server
+body:json {
+  {
+    "productId": "{{selectedProductId}}",  // Product ID from Get Product Details
+    "quantity": 2,                         // Number of items to add
+    "options": {                           // Product variant options
+      "size": "M",                         // Size selection
+      "color": "Blue"                      // Color selection
+    }
+  }
+}
+
+// Pre-request script - runs BEFORE sending the request
+script:pre-request {
+  // Get selected product ID from previous request
+  const productId = bru.getVar("selectedProductId");
+  // Get available stock from previous request
+  const stock = bru.getVar("availableStock");
+  
+  // Validate product was selected
+  if (!productId) {
+    throw new Error("No product selected. Run 'Get Product Details' first.");
+  }
+  
+  // Warn if requested quantity may exceed stock
+  if (stock < 2) {
+    console.warn(`⚠ Warning: Requested quantity (2) may exceed available stock (${stock})`);
+  }
+  
+  // Log the add to cart action
+  console.log(`Adding product ${productId} to cart (qty: 2)`);
+}
+
+// Post-response script - runs AFTER receiving the response
+script:post-response {
+  // Check if item was successfully added (HTTP 201 Created)
+  if (res.status === 201) {
+    // Save cart item ID for future updates/deletions
+    bru.setVar("cartItemId", res.body.cartItem.id);
+    // Save updated cart total for order creation
+    bru.setVar("cartTotal", res.body.cart.total);
+    // Save total number of items in cart
+    bru.setVar("cartItemCount", res.body.cart.itemCount);
+    
+    // Log success message with cart summary
+    console.log("✓ Item added to cart");
+    console.log(`  Cart Total: $${res.body.cart.total}`);
+    console.log(`  Items in cart: ${res.body.cart.itemCount}`);
+  } else if (res.status === 400) {
+    // Log error if request failed (bad request)
+    console.error("✗ Failed to add to cart:", res.body.error);
+  }
+}
+
+// Tests block - validates response data
+tests {
+  // Test 1: Verify HTTP status code is 201 (Created)
+  test("Status is 201", function() {
+    expect(res.status).to.equal(201);
+  });
+  
+  // Test 2: Verify cart item was created with correct data
+  test("Cart item created", function() {
+    expect(res.body.cartItem).to.have.property('id');  // Cart item has ID
+    // Verify product ID matches what we sent
+    expect(res.body.cartItem.productId).to.equal(bru.getVar("selectedProductId"));
+    // Verify quantity matches what we requested
+    expect(res.body.cartItem.quantity).to.equal(2);
+  });
+  
+  // Test 3: Verify cart summary was updated
+  test("Cart summary is updated", function() {
+    expect(res.body.cart).to.have.property('total');      // Cart has total
+    expect(res.body.cart).to.have.property('itemCount');  // Cart has item count
+    expect(res.body.cart.itemCount).to.be.greaterThan(0); // Cart is not empty
+  });
+  
+  // Test 4: Verify price calculation is correct
+  test("Price calculation is correct", function() {
+    // Calculate expected price (price * quantity)
+    const expectedPrice = parseFloat(bru.getVar("selectedProductPrice")) * 2;
+    // Verify subtotal matches calculation (within 1 cent tolerance)
+    expect(res.body.cartItem.subtotal).to.be.closeTo(expectedPrice, 0.01);
+  });
+}

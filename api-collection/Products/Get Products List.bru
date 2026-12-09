@@ -1,0 +1,114 @@
+// Metadata block - defines request properties
+meta {
+  name: Get Products List  // Display name in Bruno sidebar
+  type: http              // Request type (http/graphql)
+  seq: 2                  // Execution sequence number
+}
+
+// HTTP GET method configuration
+get {
+  url: {{baseUrl}}/products  // API endpoint using environment variable
+  body: none                 // No request body for GET requests
+  auth: bearer               // Use bearer token authentication
+}
+
+// Query parameters - appended to URL as ?page=1&limit=20...
+params:query {
+  page: {{currentPage}}           // Current page number from variable
+  limit: 20                       // Items per page (fixed at 20)
+  category: {{filterCategory}}    // Filter by category from variable
+  sort: price_asc                 // Sort by price ascending
+  inStock: true                   // Show only in-stock products
+}
+
+// Bearer token authentication configuration
+auth:bearer {
+  token: {{authToken}}  // JWT token from Login request
+}
+
+// HTTP headers sent with the request
+headers {
+  Accept: application/json   // Expect JSON response
+  X-Request-ID: {{$guid}}    // Unique request ID for tracing (auto-generated)
+}
+
+// Pre-request script - runs BEFORE sending the request
+script:pre-request {
+  // Check if currentPage variable exists
+  if (!bru.getVar("currentPage")) {
+    bru.setVar("currentPage", "1");  // Set default page to 1 if not set
+  }
+  // Log the current page being fetched
+  console.log(`Fetching products - Page: ${bru.getVar("currentPage")}`);
+}
+
+// Post-response script - runs AFTER receiving the response
+script:post-response {
+  // Check if request was successful (HTTP 200)
+  if (res.status === 200) {
+    // Extract products array from response body
+    const products = res.body.data;
+    // Extract pagination info from response body
+    const pagination = res.body.pagination;
+    
+    // Check if we got any products
+    if (products.length > 0) {
+      // Save first product's ID for next request (Get Product Details)
+      bru.setVar("firstProductId", products[0].id);
+      // Save first product's SKU for reference
+      bru.setVar("firstProductSku", products[0].sku);
+    }
+    
+    // Save total number of products available
+    bru.setVar("totalProducts", pagination.total);
+    // Save total number of pages for pagination
+    bru.setVar("totalPages", pagination.totalPages);
+    
+    // Log success message with product count
+    console.log(`✓ Loaded ${products.length} products`);
+    // Log pagination summary
+    console.log(`Total: ${pagination.total}, Pages: ${pagination.totalPages}`);
+  }
+}
+
+// Tests block - validates response data (runs after post-response script)
+tests {
+  // Test 1: Verify HTTP status code is 200 (OK)
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  // Test 2: Verify response has correct structure
+  test("Response structure is valid", function() {
+    expect(res.body).to.have.property('data');        // Check 'data' property exists
+    expect(res.body).to.have.property('pagination');  // Check 'pagination' property exists
+    expect(res.body.data).to.be.an('array');          // Verify 'data' is an array
+  });
+  
+  // Test 3: Verify each product has required fields
+  test("Products have required fields", function() {
+    const product = res.body.data[0];  // Get first product from array
+    expect(product).to.have.property('id');     // Check product has ID
+    expect(product).to.have.property('name');   // Check product has name
+    expect(product).to.have.property('price');  // Check product has price
+    expect(product).to.have.property('sku');    // Check product has SKU
+    expect(product).to.have.property('stock');  // Check product has stock count
+  });
+  
+  // Test 4: Verify pagination matches request parameters
+  test("Pagination is correct", function() {
+    // Check returned page matches requested page
+    expect(res.body.pagination.page).to.equal(parseInt(bru.getVar("currentPage")));
+    // Check returned limit matches requested limit
+    expect(res.body.pagination.limit).to.equal(20);
+  });
+  
+  // Test 5: Verify all product prices are valid
+  test("Prices are valid numbers", function() {
+    // Loop through each product
+    res.body.data.forEach(product => {
+      expect(product.price).to.be.a('number');        // Price must be a number
+      expect(product.price).to.be.greaterThan(0);     // Price must be positive
+    });
+  });
+}

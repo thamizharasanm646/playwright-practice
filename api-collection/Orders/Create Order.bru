@@ -1,0 +1,152 @@
+// Metadata block - defines request properties
+meta {
+  name: Create Order   // Display name in Bruno sidebar
+  type: http          // Request type (http/graphql)
+  seq: 6              // Execution sequence number (runs after Get Cart)
+}
+
+// HTTP POST method configuration
+post {
+  url: {{baseUrl}}/orders  // Orders endpoint to create new order
+  body: json              // Request body format is JSON
+  auth: bearer            // Use bearer token authentication
+}
+
+// Bearer token authentication configuration
+auth:bearer {
+  token: {{authToken}}  // JWT token from Login request
+}
+
+// HTTP headers sent with the request
+headers {
+  Content-Type: application/json  // Specify JSON content type
+  X-Request-ID: {{$guid}}         // Unique request ID for tracing (auto-generated)
+  X-Idempotency-Key: {{$guid}}    // Prevents duplicate orders if request is retried
+}
+
+// Request body - JSON payload with order details
+body:json {
+  {
+    "paymentMethod": "credit_card",  // Payment type selection
+    "paymentDetails": {              // Payment information
+      "cardToken": "tok_visa_4242",  // Tokenized card (not real card number)
+      "saveCard": false              // Don't save card for future use
+    },
+    "shippingAddress": {             // Delivery address
+      "fullName": "John Doe",
+      "addressLine1": "123 Main St",
+      "addressLine2": "Apt 4B",
+      "city": "New York",
+      "state": "NY",
+      "zipCode": "10001",
+      "country": "US",
+      "phone": "+1234567890"
+    },
+    "billingAddress": {              // Billing address
+      "sameAsShipping": true         // Use same address as shipping
+    },
+    "shippingMethod": "standard",    // Shipping speed selection
+    "notes": "Please leave at door"  // Delivery instructions
+  }
+}
+
+// Pre-request script - runs BEFORE sending the request
+script:pre-request {
+  // Get cart total from previous request
+  const cartTotal = bru.getVar("cartTotal");
+  // Get number of items in cart
+  const itemCount = bru.getVar("cartItemCount");
+  
+  // Validate cart is not empty before creating order
+  if (!cartTotal || itemCount === "0") {
+    throw new Error("Cart is empty. Add items to cart first.");
+  }
+  
+  // Log order creation details
+  console.log(`Creating order for ${itemCount} items, Total: $${cartTotal}`);
+  console.log("Payment method: credit_card");
+}
+
+// Post-response script - runs AFTER receiving the response
+script:post-response {
+  // Check if order was successfully created (HTTP 201 Created)
+  if (res.status === 201) {
+    // Store order object
+    const order = res.body;
+    
+    // Save order ID for tracking
+    bru.setVar("orderId", order.id);
+    // Save order number for customer reference
+    bru.setVar("orderNumber", order.orderNumber);
+    // Save order status for monitoring
+    bru.setVar("orderStatus", order.status);
+    // Save order total for verification
+    bru.setVar("orderTotal", order.total);
+    
+    // Log success message with order details
+    console.log("✓ Order created successfully");
+    console.log(`  Order ID: ${order.id}`);
+    console.log(`  Order Number: ${order.orderNumber}`);
+    console.log(`  Status: ${order.status}`);
+    console.log(`  Total: $${order.total}`);
+    console.log(`  Estimated Delivery: ${order.estimatedDelivery}`);
+  } else if (res.status === 400) {
+    // Log validation errors (bad request)
+    console.error("✗ Order creation failed:", res.body.error);
+    if (res.body.validationErrors) {
+      // Log each validation error
+      res.body.validationErrors.forEach(err => {
+        console.error(`  - ${err.field}: ${err.message}`);
+      });
+    }
+  } else if (res.status === 402) {
+    // Log payment failure
+    console.error("✗ Payment failed:", res.body.error);
+  }
+}
+
+// Tests block - validates response data
+tests {
+  // Test 1: Verify HTTP status code is 201 (Created)
+  test("Status is 201", function() {
+    expect(res.status).to.equal(201);
+  });
+  
+  // Test 2: Verify order was created with valid identifiers
+  test("Order created with valid ID", function() {
+    expect(res.body.id).to.be.a('string');  // Order ID must be a string
+    // Order number must match format ORD-12345
+    expect(res.body.orderNumber).to.match(/^ORD-\d+$/);
+  });
+  
+  // Test 3: Verify order status is valid
+  test("Order status is pending", function() {
+    // Status must be one of these values
+    expect(res.body.status).to.be.oneOf(['pending', 'processing', 'confirmed']);
+  });
+  
+  // Test 4: Verify order total matches cart total
+  test("Order total matches cart total", function() {
+    const cartTotal = parseFloat(bru.getVar("cartTotal"));
+    // Order total should match cart total (within 1 cent tolerance)
+    expect(res.body.total).to.be.closeTo(cartTotal, 0.01);
+  });
+  
+  // Test 5: Verify shipping address was saved correctly
+  test("Shipping address is saved", function() {
+    expect(res.body.shippingAddress).to.have.property('fullName');
+    expect(res.body.shippingAddress).to.have.property('addressLine1');
+    expect(res.body.shippingAddress).to.have.property('city');
+  });
+  
+  // Test 6: Verify payment information is present
+  test("Payment info is present", function() {
+    expect(res.body.payment).to.have.property('method');  // Payment method
+    expect(res.body.payment).to.have.property('status');  // Payment status
+  });
+  
+  // Test 7: Verify estimated delivery date exists
+  test("Estimated delivery date exists", function() {
+    expect(res.body.estimatedDelivery).to.be.a('string');
+  });
+}
