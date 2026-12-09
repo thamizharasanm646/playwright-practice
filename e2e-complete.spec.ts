@@ -5,6 +5,8 @@ import { CartPage } from './pages/CartPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ContactPage } from './pages/ContactPage';
 
+test.use({ storageState: { cookies: [], origins: [] } });
+
 test.describe('Practice Software Testing - Complete E2E Flow', () => {
   test('complete user journey with all UI interactions', async ({ page }) => {
     const homePage = new HomePage(page);
@@ -26,7 +28,7 @@ test.describe('Practice Software Testing - Complete E2E Flow', () => {
     await homePage.verifySortingWorks();
     await homePage.sortProducts('price,asc');
     
-    await homePage.clickFirstProduct();
+    await homePage.clickProduct('Hammer');
     
     await productPage.verifyPageLoaded();
     await productPage.setQuantity('2');
@@ -35,7 +37,7 @@ test.describe('Practice Software Testing - Complete E2E Flow', () => {
     
     await cartPage.navigateToCart();
     await cartPage.verifyPageLoaded();
-    await cartPage.verifyCartItem();
+    await cartPage.verifyCartItem('Hammer');
     await cartPage.verifyCartQuantity('2');
     await cartPage.updateQuantity('3');
     await cartPage.proceedToCheckout();
@@ -48,7 +50,12 @@ test.describe('Practice Software Testing - Complete E2E Flow', () => {
     
     await contactPage.navigateToContact();
     await contactPage.verifyPageLoaded();
-    await contactPage.fillContactForm('John', 'Doe', 'john@example.com', 'This is a test message for validation purposes.');
+    await contactPage.fillContactForm(
+      'John',
+      'Doe',
+      `contact${Date.now()}@example.com`,
+      'This test message is longer than fifty characters to pass validation.',
+    );
     await contactPage.submitForm();
     await contactPage.verifySuccessMessage();
   });

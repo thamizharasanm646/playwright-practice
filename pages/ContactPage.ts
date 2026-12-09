@@ -15,7 +15,7 @@ export class ContactPage {
   }
 
   async verifyPageLoaded() {
-    await expect(this.page.locator(this.loc.h1)).toContainText('Contact');
+    await expect(this.page.getByRole('heading', { name: 'Contact', exact: true })).toBeVisible();
   }
 
   async fillContactForm(firstName: string, lastName: string, email: string, message: string) {
@@ -31,6 +31,9 @@ export class ContactPage {
   }
 
   async verifySuccessMessage() {
-    await expect(this.page.locator(this.loc.successMessage)).toBeVisible({ timeout: 5000 });
+    const confirmation = this.page
+      .getByRole('alert')
+      .filter({ hasText: 'Thanks for your message! We will contact you shortly.' });
+    await expect(confirmation).toBeVisible({ timeout: 10000 });
   }
 }

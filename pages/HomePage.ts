@@ -24,7 +24,8 @@ export class HomePage {
   }
 
   async verifySearchResult(productName: string) {
-    await expect(this.page.locator(this.loc.cardTitle)).toContainText(productName);
+    const matchingTitle = this.page.locator(this.loc.cardTitle).filter({ hasText: productName }).first();
+    await expect(matchingTitle).toBeVisible();
   }
 
   async clearSearch() {
@@ -33,16 +34,18 @@ export class HomePage {
   }
 
   async toggleCategoryFilter() {
-    await this.page.check(this.loc.categoryCheckbox);
-    await this.page.waitForTimeout(500);
-    await expect(this.page.locator(this.loc.card).first()).toBeVisible();
-    await this.page.uncheck(this.loc.categoryCheckbox);
+    const categoryCheckbox = this.page.getByRole('checkbox', { name: 'Hammer', exact: true });
+    await categoryCheckbox.check();
+    const hammerTitle = this.page.locator(this.loc.cardTitle).filter({ hasText: 'Hammer' }).first();
+    await expect(hammerTitle).toBeVisible();
+    await categoryCheckbox.uncheck();
   }
 
   async toggleBrandFilter() {
-    await this.page.check(this.loc.brandCheckbox);
-    await this.page.waitForTimeout(500);
-    await this.page.uncheck(this.loc.brandCheckbox);
+    const brandCheckbox = this.page.getByRole('checkbox', { name: 'ForgeFlex Tools', exact: true });
+    await brandCheckbox.check();
+    await expect(brandCheckbox).toBeChecked();
+    await brandCheckbox.uncheck();
   }
 
   async setPriceSlider(value: string) {
@@ -69,7 +72,9 @@ export class HomePage {
     expect(firstProductAsc).not.toBe(firstProductDesc);
   }
 
-  async clickFirstProduct() {
-    await this.page.locator(this.loc.card).first().click();
+  async clickProduct(productName: string) {
+    const product = this.page.getByRole('heading', { name: productName, exact: true });
+    await expect(product).toBeVisible();
+    await product.click();
   }
 }

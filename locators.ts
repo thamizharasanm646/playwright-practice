@@ -8,20 +8,21 @@ export class Locators {
   card = '.card';
   
   // Filters
-  categoryCheckbox = '[data-test="category-01"]';
-  brandCheckbox = '[data-test="brand-01"]';
   priceSlider = '[data-test="price-slider"]';
   sortDropdown = '[data-test="sort"]';
   
   // Product Detail
-  productPrice = '[data-test="product-price"]';
+  productPrice = '[data-test="unit-price"]';
   quantity = '[data-test="quantity"]';
   addToCart = '[data-test="add-to-cart"]';
   
   // Cart
   navCart = '[data-test="nav-cart"]';
-  cartItem = '[data-test="cart-item"]';
+  cartItem = '[data-test="product-title"]';
   cartQuantity = '[data-test="cart-quantity"]';
+  cartItemQuantity = '[data-test="product-quantity"]';
+  cartItemPrice = '[data-test="product-price"]';
+  cartLineTotal = '[data-test="line-price"]';
   proceedCheckout = '[data-test="proceed-1"]';
   
   // Registration
@@ -29,8 +30,9 @@ export class Locators {
   firstName = '[data-test="first-name"]';
   lastName = '[data-test="last-name"]';
   dob = '[data-test="dob"]';
-  address = '[data-test="address"]';
-  postcode = '[data-test="postcode"]';
+  postalCode = '[data-test="postal_code"]';
+  houseNumber = '[data-test="house_number"]';
+  street = '[data-test="street"]';
   city = '[data-test="city"]';
   state = '[data-test="state"]';
   country = '[data-test="country"]';
@@ -44,7 +46,6 @@ export class Locators {
   subject = '[data-test="subject"]';
   message = '[data-test="message"]';
   contactSubmit = '[data-test="contact-submit"]';
-  successMessage = '[data-test="success-message"]';
   
   // Common
   h1 = 'h1';

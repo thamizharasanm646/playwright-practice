@@ -1,17 +1,11 @@
 import { test, expect } from '@playwright/test';
 
-// Mock server running on localhost:3000 (json-server)
-const MOCK_URL = 'http://localhost:3000';
+const MOCK_URL = 'http://127.0.0.1:4000';
 
 test.describe('Mock Server with Stubs - Practical Example', () => {
-  
-  test.beforeAll(async () => {
-    // Ensure mock server is running
-    console.log('Ensure json-server is running: json-server --watch db.json --port 3000');
-  });
 
   test('Stub: GET all users', async ({ request }) => {
-    // Command: curl -X GET http://localhost:3000/users
+    // Command: curl -X GET http://127.0.0.1:4000/users
     // Step 1: Send GET request to retrieve all users from mock server
     const response = await request.get(`${MOCK_URL}/users`);
     // Step 2: Verify response status is 200 (OK)
@@ -28,7 +22,7 @@ test.describe('Mock Server with Stubs - Practical Example', () => {
   });
 
   test('Stub: GET user by ID', async ({ request }) => {
-    // Command: curl -X GET http://localhost:3000/users/1
+    // Command: curl -X GET http://127.0.0.1:4000/users/1
     // Step 1: Send GET request to retrieve user with ID 1
     const response = await request.get(`${MOCK_URL}/users/1`);
     // Step 2: Verify response status is 200
@@ -41,7 +35,7 @@ test.describe('Mock Server with Stubs - Practical Example', () => {
   });
 
   test('Stub: POST create user', async ({ request }) => {
-    // Command: curl -X POST http://localhost:3000/users -H "Content-Type: application/json" -d '{"name":"Test User","email":"test@example.com","role":"admin"}'
+    // Command: curl -X POST http://127.0.0.1:4000/users -H "Content-Type: application/json" -d '{"name":"Test User","email":"test@example.com","role":"admin"}'
     // Step 1: Define new user data object
     const newUser = {
       name: 'Test User',
@@ -65,7 +59,7 @@ test.describe('Mock Server with Stubs - Practical Example', () => {
   });
 
   test('Stub: PUT update user', async ({ request }) => {
-    // Command: curl -X PUT http://localhost:3000/users/1 -H "Content-Type: application/json" -d '{"id":1,"name":"Updated Name","email":"updated@example.com"}'
+    // Command: curl -X PUT http://127.0.0.1:4000/users/1 -H "Content-Type: application/json" -d '{"id":1,"name":"Updated Name","email":"updated@example.com"}'
     // Step 1: Define updated user data
     const updated = {
       id: 1,
@@ -87,15 +81,19 @@ test.describe('Mock Server with Stubs - Practical Example', () => {
   });
 
   test('Stub: DELETE user', async ({ request }) => {
-    // Command: curl -X DELETE http://localhost:3000/users/1
-    // Step 1: Send DELETE request to remove user with ID 1
-    const response = await request.delete(`${MOCK_URL}/users/1`);
-    // Step 2: Verify response status is 200 (OK)
+    const createResponse = await request.post(`${MOCK_URL}/users`, {
+      data: { name: 'Temporary User', email: 'temporary@example.com', role: 'user' }
+    });
+    expect(createResponse.status()).toBe(201);
+    const created = await createResponse.json();
+
+    // Delete a user created by this test so fixture data remains unchanged.
+    const response = await request.delete(`${MOCK_URL}/users/${created.id}`);
     expect(response.status()).toBe(200);
   });
 
   test('Stub: Query with filters', async ({ request }) => {
-    // Command: curl -X GET "http://localhost:3000/users?role=admin"
+    // Command: curl -X GET "http://127.0.0.1:4000/users?role=admin"
     // Step 1: Send GET request with query parameter to filter users by role=admin
     const response = await request.get(`${MOCK_URL}/users?role=admin`);
     // Step 2: Verify response status is 200
@@ -110,7 +108,7 @@ test.describe('Mock Server with Stubs - Practical Example', () => {
   });
 
   test('Stub: Pagination', async ({ request }) => {
-    // Command: curl -X GET "http://localhost:3000/users?_page=1&_limit=5"
+    // Command: curl -X GET "http://127.0.0.1:4000/users?_page=1&_limit=5"
     // Step 1: Send GET request with pagination parameters (page 1, limit 5)
     const response = await request.get(`${MOCK_URL}/users?_page=1&_limit=5`);
     // Step 2: Verify response status is 200
@@ -123,7 +121,7 @@ test.describe('Mock Server with Stubs - Practical Example', () => {
   });
 
   test('Stub: Sorting', async ({ request }) => {
-    // Command: curl -X GET "http://localhost:3000/users?_sort=name&_order=asc"
+    // Command: curl -X GET "http://127.0.0.1:4000/users?_sort=name&_order=asc"
     // Step 1: Send GET request with sort parameters (sort by name, ascending order)
     const response = await request.get(`${MOCK_URL}/users?_sort=name&_order=asc`);
     // Step 2: Verify response status is 200
@@ -138,7 +136,7 @@ test.describe('Mock Server with Stubs - Practical Example', () => {
   });
 
   test('Stub: Error handling - 404', async ({ request }) => {
-    // Command: curl -X GET http://localhost:3000/users/99999
+    // Command: curl -X GET http://127.0.0.1:4000/users/99999
     // Step 1: Send GET request for non-existent user ID
     const response = await request.get(`${MOCK_URL}/users/99999`);
     // Step 2: Verify response status is 404 (Not Found)
@@ -146,7 +144,7 @@ test.describe('Mock Server with Stubs - Practical Example', () => {
   });
 
   test('Stub: Complex nested data', async ({ request }) => {
-    // Command: curl -X GET "http://localhost:3000/users?_embed=posts"
+    // Command: curl -X GET "http://127.0.0.1:4000/users?_embed=posts"
     // Step 1: Send GET request with _embed parameter to include related posts
     const response = await request.get(`${MOCK_URL}/users?_embed=posts`);
     // Step 2: Verify response status is 200
@@ -164,7 +162,7 @@ test.describe('Mock Server with Stubs - Practical Example', () => {
 test.describe('MSW Integration Example', () => {
   
   test.beforeEach(async ({ context }) => {
-    // Intercept and mock API calls
+    // Intercept browser requests and return mocked API data.
     await context.route('**/api/users', async (route) => {
       await route.fulfill({
         status: 200,
@@ -178,33 +176,27 @@ test.describe('MSW Integration Example', () => {
   });
 
   test('Intercept with custom stub', async ({ page }) => {
-    // This test intercepts network requests and returns mocked data (no curl equivalent)
-    // Step 1: Navigate to blank page
-    await page.goto('about:blank');
-    
-    // Step 2: Make request that will be intercepted by beforeEach hook
-    const response = await page.request.get('http://example.com/api/users');
-    // Step 3: Verify mocked response status is 200
-    expect(response.status()).toBe(200);
-    
-    // Step 4: Parse mocked users from response
-    const users = await response.json();
-    // Step 5: Verify mocked data has 2 users
-    expect(users).toHaveLength(2);
-    // Step 6: Verify first mocked user name
-    expect(users[0].name).toBe('Mocked User 1');
+    await page.goto(`${MOCK_URL}/Powertools`);
+    const result = await page.evaluate(async () => {
+      const response = await fetch('/api/users');
+      return { status: response.status, users: await response.json() };
+    });
+
+    expect(result.status).toBe(200);
+    expect(result.users).toHaveLength(2);
+    expect(result.users[0].name).toBe('Mocked User 1');
   });
 });
 
 test.describe('Dynamic Stub Scenarios', () => {
   
   test('Stub: Simulate slow response', async ({ request }) => {
-    // Command: curl -X GET http://localhost:3000/users -w "\nTime: %{time_total}s\n"
+    // Command: curl -X GET "http://127.0.0.1:4000/users?delay=200" -w "\nTime: %{time_total}s\n"
     // Step 1: Record start time
     const start = Date.now();
     
-    // Step 2: Send GET request with 5 second timeout
-    const response = await request.get(`${MOCK_URL}/users`, {
+    // Step 2: Send GET request with a simulated 200 ms delay
+    const response = await request.get(`${MOCK_URL}/users?delay=200`, {
       timeout: 5000
     });
     
@@ -212,12 +204,12 @@ test.describe('Dynamic Stub Scenarios', () => {
     const duration = Date.now() - start;
     // Step 4: Verify response status is 200
     expect(response.status()).toBe(200);
-    // Step 5: Log response time for analysis
-    console.log(`Response time: ${duration}ms`);
+    // Step 5: Verify the stub applied its configured delay
+    expect(duration).toBeGreaterThanOrEqual(200);
   });
 
   test('Stub: Conditional response based on headers', async ({ request }) => {
-    // Command: curl -X GET http://localhost:3000/users -H "Authorization: Bearer mock-token" -H "X-Custom-Header: test-value"
+    // Command: curl -X GET http://127.0.0.1:4000/users -H "Authorization: Bearer mock-token" -H "X-Custom-Header: test-value"
     // Step 1: Send GET request with custom headers (Authorization and X-Custom-Header)
     const response = await request.get(`${MOCK_URL}/users`, {
       headers: {
@@ -228,19 +220,28 @@ test.describe('Dynamic Stub Scenarios', () => {
     
     // Step 2: Verify response status is 200 (headers accepted)
     expect(response.status()).toBe(200);
+
+    const rejectedResponse = await request.get(`${MOCK_URL}/users`, {
+      headers: {
+        Authorization: 'Bearer invalid-token',
+        'X-Custom-Header': 'test-value'
+      }
+    });
+    expect(rejectedResponse.status()).toBe(401);
   });
 
   test('Stub: State management across requests', async ({ request }) => {
     // Command sequence:
-    // 1. curl -X POST http://localhost:3000/products -H "Content-Type: application/json" -d '{"name":"Product A","price":99.99}'
-    // 2. curl -X GET http://localhost:3000/products/{id}
-    // 3. curl -X PATCH http://localhost:3000/products/{id} -H "Content-Type: application/json" -d '{"price":79.99}'
-    // 4. curl -X DELETE http://localhost:3000/products/{id}
+    // 1. curl -X POST http://127.0.0.1:4000/products -H "Content-Type: application/json" -d '{"name":"Product A","price":99.99}'
+    // 2. curl -X GET http://127.0.0.1:4000/products/{id}
+    // 3. curl -X PATCH http://127.0.0.1:4000/products/{id} -H "Content-Type: application/json" -d '{"price":79.99}'
+    // 4. curl -X DELETE http://127.0.0.1:4000/products/{id}
     
     // Step 1: Create new product
     const createRes = await request.post(`${MOCK_URL}/products`, {
       data: { name: 'Product A', price: 99.99 }
     });
+    expect(createRes.status()).toBe(201);
     // Step 2: Parse created product and extract ID
     const created = await createRes.json();
     
@@ -250,9 +251,10 @@ test.describe('Dynamic Stub Scenarios', () => {
     expect(getRes.status()).toBe(200);
     
     // Step 5: Update product price using PATCH
-    await request.patch(`${MOCK_URL}/products/${created.id}`, {
+    const patchRes = await request.patch(`${MOCK_URL}/products/${created.id}`, {
       data: { price: 79.99 }
     });
+    expect(patchRes.status()).toBe(200);
     
     // Step 6: Verify the update by fetching product again
     const verifyRes = await request.get(`${MOCK_URL}/products/${created.id}`);
@@ -262,6 +264,8 @@ test.describe('Dynamic Stub Scenarios', () => {
     expect(updated.price).toBe(79.99);
     
     // Step 9: Delete the product
-    await request.delete(`${MOCK_URL}/products/${created.id}`);
+    const deleteRes = await request.delete(`${MOCK_URL}/products/${created.id}`);
+    expect(deleteRes.status()).toBe(200);
+    expect((await request.get(`${MOCK_URL}/products/${created.id}`)).status()).toBe(404);
   });
 });

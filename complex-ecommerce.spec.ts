@@ -9,7 +9,6 @@ interface Product {
 
 test.describe('Complex E-Commerce Flow - End to End', () => {
   let page: Page;
-  const products: Product[] = [];
 
   test.beforeEach(async ({ browser }) => {
     page = await browser.newPage();
@@ -25,8 +24,10 @@ test.describe('Complex E-Commerce Flow - End to End', () => {
   });
 
   test('Complete purchase flow with validation', async () => {
+    const products: Product[] = [];
+
     // Step 1: Sort products by price (low to high)
-    await page.selectOption('[data-test="product_sort_container"]', 'lohi');
+    await page.selectOption('[data-test="product-sort-container"]', 'lohi');
     await page.waitForTimeout(500);
 
     // Step 2: Extract and validate product information
@@ -50,13 +51,13 @@ test.describe('Complex E-Commerce Flow - End to End', () => {
     await page.click('.shopping_cart_link');
     await expect(page).toHaveURL(/.*cart.html/);
 
-    const cartItems = await page.locator('.cart_item').all();
-    expect(cartItems.length).toBe(3);
+    const cartItems = page.locator('[data-test="inventory-item"]');
+    await expect(cartItems).toHaveCount(3);
 
     // Step 5: Validate cart item details match selected products
-    for (let i = 0; i < cartItems.length; i++) {
-      const cartItemName = await cartItems[i].locator('.inventory_item_name').textContent();
-      const cartItemPrice = await cartItems[i].locator('.inventory_item_price').textContent();
+    for (let i = 0; i < await cartItems.count(); i++) {
+      const cartItemName = await cartItems.nth(i).locator('.inventory_item_name').textContent();
+      const cartItemPrice = await cartItems.nth(i).locator('.inventory_item_price').textContent();
       
       expect(products.some(p => p.name === cartItemName)).toBeTruthy();
       expect(cartItemPrice).toContain('$');
@@ -85,8 +86,7 @@ test.describe('Complex E-Commerce Flow - End to End', () => {
     await expect(page).toHaveURL(/.*checkout-step-two.html/);
 
     // Step 9: Validate checkout overview
-    const overviewItems = await page.locator('.cart_item').all();
-    expect(overviewItems.length).toBe(3);
+    await expect(page.locator('[data-test="inventory-item"]')).toHaveCount(3);
 
     // Step 10: Validate pricing calculations
     const subtotalText = await page.locator('.summary_subtotal_label').textContent();
@@ -126,12 +126,12 @@ test.describe('Complex E-Commerce Flow - End to End', () => {
     // Remove one item
     await page.click('[data-test="remove-sauce-labs-bike-light"]');
     
-    const remainingItems = await page.locator('.cart_item').all();
-    expect(remainingItems.length).toBe(2);
+    const remainingItems = page.locator('[data-test="inventory-item"]');
+    await expect(remainingItems).toHaveCount(2);
 
     // Validate removed item is not present
     const itemNames = await Promise.all(
-      remainingItems.map(item => item.locator('.inventory_item_name').textContent())
+      (await remainingItems.all()).map(item => item.locator('.inventory_item_name').textContent())
     );
     expect(itemNames).not.toContain('Sauce Labs Bike Light');
   });
@@ -151,7 +151,7 @@ test.describe('Complex E-Commerce Flow - End to End', () => {
 
   test('Product filtering and sorting validation', async () => {
     // Sort by name (Z to A)
-    await page.selectOption('[data-test="product_sort_container"]', 'za');
+    await page.selectOption('[data-test="product-sort-container"]', 'za');
     await page.waitForTimeout(500);
 
     const firstProduct = await page.locator('.inventory_item').first().locator('.inventory_item_name').textContent();
@@ -160,7 +160,7 @@ test.describe('Complex E-Commerce Flow - End to End', () => {
     expect(firstProduct! > lastProduct!).toBeTruthy();
 
     // Sort by price (high to low)
-    await page.selectOption('[data-test="product_sort_container"]', 'hilo');
+    await page.selectOption('[data-test="product-sort-container"]', 'hilo');
     await page.waitForTimeout(500);
 
     const prices = await page.locator('.inventory_item_price').allTextContents();

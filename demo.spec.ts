@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { ProductsResponseSchema, ProductsResponse } from '../practice/schemas/product.schema';
+import { ProductsResponseSchema, ProductsResponse } from './schemas/product.schema';
 
-const MOCK_URL = 'http://localhost:4000/Powertools';
+const MOCK_URL = 'http://127.0.0.1:4000/Powertools';
 
 test('validate mock server response at localhost:4000/Powertools', async ({ request }) => {
   const response = await request.get(MOCK_URL);

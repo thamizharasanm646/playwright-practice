@@ -309,7 +309,7 @@ test.describe('API E2E Testing - JSONPlaceholder', () => {
     expect(response.headers()['content-type']).toContain('application/json');
   });
 
-  test('Complete E2E workflow - Create, Read, Update, Delete', async ({ request }) => {
+  test('JSONPlaceholder simulates writes without persisting posts', async ({ request }) => {
     // CREATE - Define new post data
     const newPost = {
       title: 'E2E Test Post',
@@ -323,18 +323,17 @@ test.describe('API E2E Testing - JSONPlaceholder', () => {
     // Parse created post and extract ID
     const created = await createResponse.json();
     const postId = created.id;
+    expect(postId).toBeDefined();
     
-    // READ - Send GET request to retrieve created post
+    // JSONPlaceholder returns simulated writes without persisting them.
     const readResponse = await request.get(`${BASE_URL}/posts/${postId}`);
-    // Verify read was successful (200)
-    expect(readResponse.status()).toBe(200);
+    expect(readResponse.status()).toBe(404);
     
-    // UPDATE - Send PUT request to update the post
+    // Updates to the simulated post also return 404 because it was not persisted.
     const updateResponse = await request.put(`${BASE_URL}/posts/${postId}`, {
       data: { ...newPost, title: 'Updated E2E Title' }
     });
-    // Verify update was successful (200)
-    expect(updateResponse.status()).toBe(200);
+    expect(updateResponse.status()).toBe(404);
     
     // DELETE - Send DELETE request to remove the post
     const deleteResponse = await request.delete(`${BASE_URL}/posts/${postId}`);

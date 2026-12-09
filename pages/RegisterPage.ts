@@ -11,7 +11,7 @@ export class RegisterPage {
   }
 
   async verifyLoginPageLoaded() {
-    await expect(this.page.locator(this.loc.h1)).toContainText('Login');
+    await expect(this.page.getByRole('heading', { name: 'Login', exact: true })).toBeVisible();
   }
 
   async navigateToRegister() {
@@ -19,18 +19,19 @@ export class RegisterPage {
   }
 
   async verifyRegisterPageLoaded() {
-    await expect(this.page.locator(this.loc.h1)).toContainText('Register');
+    await expect(this.page.getByRole('heading', { name: 'Customer registration', exact: true })).toBeVisible();
   }
 
   async fillRegistrationForm(email: string) {
     await this.page.fill(this.loc.firstName, 'Test');
     await this.page.fill(this.loc.lastName, 'User');
     await this.page.fill(this.loc.dob, '1990-01-01');
-    await this.page.fill(this.loc.address, '123 Test Street');
-    await this.page.fill(this.loc.postcode, '12345');
-    await this.page.fill(this.loc.city, 'Test City');
-    await this.page.fill(this.loc.state, 'Test State');
     await this.page.selectOption(this.loc.country, 'US');
+    await this.page.fill(this.loc.postalCode, '12345');
+    await this.page.fill(this.loc.houseNumber, '42');
+    await expect(this.page.locator(this.loc.street)).toHaveValue(/\S+/);
+    await expect(this.page.locator(this.loc.city)).toHaveValue(/\S+/);
+    await expect(this.page.locator(this.loc.state)).toHaveValue(/\S+/);
     await this.page.fill(this.loc.phone, '1234567890');
     await this.page.fill(this.loc.email, email);
     await this.page.fill(this.loc.password, 'Test@1234');
