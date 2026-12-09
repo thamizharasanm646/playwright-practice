@@ -1,0 +1,90 @@
+// Metadata block - defines request properties
+meta {
+  name: Get Product Details  // Display name in Bruno sidebar
+  type: http                // Request type (http/graphql)
+  seq: 3                    // Execution sequence number (runs after Get Products List)
+}
+
+// HTTP GET method configuration
+get {
+  url: {{baseUrl}}/products/{{firstProductId}}  // Product detail endpoint with dynamic ID
+  body: none                                     // No request body for GET requests
+  auth: bearer                                   // Use bearer token authentication
+}
+
+// Bearer token authentication configuration
+auth:bearer {
+  token: {{authToken}}  // JWT token from Login request
+}
+
+// HTTP headers sent with the request
+headers {
+  Accept: application/json   // Expect JSON response
+  X-Request-ID: {{$guid}}    // Unique request ID for tracing (auto-generated)
+}
+
+// Pre-request script - runs BEFORE sending the request
+script:pre-request {
+  // Get the product ID saved from previous request
+  const productId = bru.getVar("firstProductId");
+  // Validate that product ID exists before making request
+  if (!productId) {
+    throw new Error("Product ID not found. Run 'Get Products List' first.");
+  }
+  // Log which product we're fetching
+  console.log(`Fetching details for product ID: ${productId}`);
+}
+
+// Post-response script - runs AFTER receiving the response
+script:post-response {
+  // Check if request was successful (HTTP 200)
+  if (res.status === 200) {
+    // Store entire product object in variable
+    const product = res.body;
+    
+    // Save product ID for cart operations
+    bru.setVar("selectedProductId", product.id);
+    // Save product price for cart total calculations
+    bru.setVar("selectedProductPrice", product.price);
+    // Save product name for display purposes
+    bru.setVar("selectedProductName", product.name);
+    // Save available stock for quantity validation
+    bru.setVar("availableStock", product.stock);
+    
+    // Log product details summary
+    console.log(`✓ Product: ${product.name}`);
+    console.log(`  Price: $${product.price}, Stock: ${product.stock}`);
+    console.log(`  Rating: ${product.rating}/5 (${product.reviewCount} reviews)`);
+  }
+}
+
+// Tests block - validates response data
+tests {
+  // Test 1: Verify HTTP status code is 200 (OK)
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  // Test 2: Verify product has all required fields
+  test("Product details are complete", function() {
+    expect(res.body).to.have.property('id');           // Product ID
+    expect(res.body).to.have.property('name');         // Product name
+    expect(res.body).to.have.property('description');  // Product description
+    expect(res.body).to.have.property('price');        // Product price
+    expect(res.body).to.have.property('sku');          // Stock keeping unit
+    expect(res.body).to.have.property('stock');        // Available quantity
+    expect(res.body).to.have.property('category');     // Product category
+    expect(res.body).to.have.property('images');       // Product images array
+  });
+  
+  // Test 3: Verify images array exists and has content
+  test("Images array exists", function() {
+    expect(res.body.images).to.be.an('array');              // Images must be an array
+    expect(res.body.images.length).to.be.greaterThan(0);    // Must have at least one image
+  });
+  
+  // Test 4: Verify product is available for purchase
+  test("Product is in stock", function() {
+    expect(res.body.stock).to.be.greaterThan(0);  // Stock must be greater than 0
+  });
+}

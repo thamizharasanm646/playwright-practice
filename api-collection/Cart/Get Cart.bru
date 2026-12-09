@@ -1,0 +1,88 @@
+// Metadata block - defines request properties
+meta {
+  name: Get Cart      // Display name in Bruno sidebar
+  type: http         // Request type (http/graphql)
+  seq: 5             // Execution sequence number (runs after Add to Cart)
+}
+
+// HTTP GET method configuration
+get {
+  url: {{baseUrl}}/cart  // Cart endpoint to retrieve current cart
+  body: none             // No request body for GET requests
+  auth: bearer           // Use bearer token authentication
+}
+
+// Bearer token authentication configuration
+auth:bearer {
+  token: {{authToken}}  // JWT token from Login request
+}
+
+// HTTP headers sent with the request
+headers {
+  Accept: application/json  // Expect JSON response
+}
+
+// Post-response script - runs AFTER receiving the response
+script:post-response {
+  // Check if request was successful (HTTP 200)
+  if (res.status === 200) {
+    // Store entire cart object
+    const cart = res.body;
+    
+    // Save cart total for order creation
+    bru.setVar("cartTotal", cart.total);
+    // Save number of items in cart
+    bru.setVar("cartItemCount", cart.items.length);
+    // Save subtotal (before tax and shipping)
+    bru.setVar("cartSubtotal", cart.subtotal);
+    // Save tax amount
+    bru.setVar("cartTax", cart.tax);
+    // Save shipping cost
+    bru.setVar("cartShipping", cart.shipping);
+    
+    // Log cart summary
+    console.log("✓ Cart retrieved");
+    console.log(`  Items: ${cart.items.length}`);
+    console.log(`  Subtotal: $${cart.subtotal}`);
+    console.log(`  Tax: $${cart.tax}`);
+    console.log(`  Shipping: $${cart.shipping}`);
+    console.log(`  Total: $${cart.total}`);
+  }
+}
+
+// Tests block - validates response data
+tests {
+  // Test 1: Verify HTTP status code is 200 (OK)
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+  
+  // Test 2: Verify cart has correct structure
+  test("Cart structure is valid", function() {
+    expect(res.body).to.have.property('items');     // Cart has items array
+    expect(res.body).to.have.property('subtotal');  // Cart has subtotal
+    expect(res.body).to.have.property('tax');       // Cart has tax
+    expect(res.body).to.have.property('shipping');  // Cart has shipping cost
+    expect(res.body).to.have.property('total');     // Cart has total
+  });
+  
+  // Test 3: Verify each cart item has required fields
+  test("Cart items are valid", function() {
+    // Loop through each item in cart
+    res.body.items.forEach(item => {
+      expect(item).to.have.property('id');         // Item has ID
+      expect(item).to.have.property('productId');  // Item has product ID
+      expect(item).to.have.property('quantity');   // Item has quantity
+      expect(item).to.have.property('price');      // Item has price
+      expect(item).to.have.property('subtotal');   // Item has subtotal
+    });
+  });
+  
+  // Test 4: Verify total calculation is correct
+  test("Total calculation is correct", function() {
+    // Calculate expected total (subtotal + tax + shipping)
+    const calculatedTotal = res.body.subtotal + res.body.tax + res.body.shipping;
+    // Verify total matches calculation (within 1 cent tolerance)
+    expect(res.body.total).to.be.closeTo(calculatedTotal, 0.01);
+  });
+}

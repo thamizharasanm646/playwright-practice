@@ -1,0 +1,80 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "name": "John Doe",
+      "email": "john@example.com",
+      "role": "admin",
+      "active": true
+    },
+    {
+      "id": 2,
+      "name": "Jane Smith",
+      "email": "jane@example.com",
+      "role": "user",
+      "active": true
+    },
+    {
+      "id": 3,
+      "name": "Bob Johnson",
+      "email": "bob@example.com",
+      "role": "user",
+      "active": false
+    }
+  ],
+  "products": [
+    {
+      "id": 1,
+      "name": "Laptop",
+      "price": 999.99,
+      "stock": 50,
+      "category": "electronics"
+    },
+    {
+      "id": 2,
+      "name": "Mouse",
+      "price": 29.99,
+      "stock": 200,
+      "category": "electronics"
+    },
+    {
+      "id": 3,
+      "name": "Desk Chair",
+      "price": 199.99,
+      "stock": 30,
+      "category": "furniture"
+    }
+  ],
+  "orders": [
+    {
+      "id": 1,
+      "userId": 1,
+      "productId": 1,
+      "quantity": 1,
+      "total": 999.99,
+      "status": "completed"
+    },
+    {
+      "id": 2,
+      "userId": 2,
+      "productId": 2,
+      "quantity": 2,
+      "total": 59.98,
+      "status": "pending"
+    }
+  ],
+  "posts": [
+    {
+      "id": 1,
+      "userId": 1,
+      "title": "First Post",
+      "body": "This is the content of the first post"
+    },
+    {
+      "id": 2,
+      "userId": 1,
+      "title": "Second Post",
+      "body": "This is the content of the second post"
+    }
+  ]
+}
